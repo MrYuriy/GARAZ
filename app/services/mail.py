@@ -7,17 +7,17 @@ start; any other port is upgraded with STARTTLS.
 import asyncio
 import smtplib
 from dataclasses import dataclass
-from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from email.mime.text import MIMEText
 
 from app.core import settings
 
 
 @dataclass(frozen=True)
 class Mail:
+    """Plain text only."""
+
     subject: str
     text: str
-    html: str | None = None
 
 
 def unique(addresses: list[str]) -> list[str]:
@@ -30,16 +30,13 @@ def unique(addresses: list[str]) -> list[str]:
     return list(seen)
 
 
-def _message(mail: Mail, to: list[str]) -> EmailMessage:
-    msg = EmailMessage()
+def _message(mail: Mail, to: list[str]) -> MIMEText:
+    """Built exactly as Pinokio builds its notices, which Gmail delivers: plain
+    UTF-8 text, Subject/From/To only (Gmail adds Date and Message-ID itself)."""
+    msg = MIMEText(mail.text, "plain", "utf-8")
     msg["Subject"] = mail.subject
     msg["From"] = settings.mail.sender
     msg["To"] = ", ".join(to)
-    msg["Date"] = formatdate(localtime=True)
-    msg["Message-ID"] = make_msgid(domain=settings.mail.sender.rpartition("@")[2] or None)
-    msg.set_content(mail.text)
-    if mail.html:
-        msg.add_alternative(mail.html, subtype="html")
     return msg
 
 
@@ -64,7 +61,7 @@ def send_sync(mail: Mail, recipients: list[str]) -> list[str]:
         if cfg.SMTP_USER:
             server.login(cfg.SMTP_USER, cfg.SMTP_PASSWORD)
         # Raises SMTPRecipientsRefused only when every address is refused.
-        refused = server.send_message(_message(mail, to), from_addr=cfg.sender, to_addrs=to)
+        refused = server.sendmail(cfg.sender, to, _message(mail, to).as_string())
     return [a for a in to if a not in refused]
 
 

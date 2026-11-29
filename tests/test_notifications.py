@@ -1,3 +1,4 @@
+import email
 import smtplib
 
 import pytest
@@ -78,14 +79,20 @@ async def test_a_new_incident_is_emailed_to_active_recipients(client, admin, wor
     assert len(outbox) == 1
     message, to = outbox[0]
     assert to == ["a@garaz.pl"]
-    assert message.subject == "[GARAZ] Awaria: wózek W-01 — WYŁĄCZONY Z EKSPLOATACJI"
-    assert "Operator: Jan Kowalski" in message.text
-    assert "Kategoria: Bateria" in message.text
-    assert "Wyłączony z eksploatacji: TAK" in message.text
-    assert "MTH: 1234.5" in message.text
-    assert "Bateria nie ładuje" in message.text
-    assert f"/app/#/incidents/{body['id']}" in message.text
-    assert "Otwórz zgłoszenie" in message.html
+    assert message.subject == "GARAZ: Awaria, wózek W-01"
+    assert message.text == "\n".join(
+        [
+            f"Nowe zgłoszenie nr {body['id']} w systemie GARAZ.",
+            "",
+            "Kto: Jan Kowalski",
+            "Co: Awaria – Bateria",
+            "Wózek: W-01",
+            message.text.splitlines()[5],
+            "Wyłączony z eksploatacji: TAK",
+        ]
+    )
+    assert message.text.splitlines()[5].startswith("Kiedy: ")
+    assert "http" not in message.text
 
 
 async def test_a_resent_report_is_not_emailed_twice(client, admin, world, outbox):  # noqa: F811
@@ -127,7 +134,7 @@ async def test_admin_can_send_a_test_message(client, admin, outbox):
 
     resp = await client.post("/api/notification-recipients/test", json={"email": "Ja@Garaz.pl"}, headers=admin)
     assert resp.status_code == 200 and resp.json() == {"sent_to": ["ja@garaz.pl"]}
-    assert outbox[0][0].subject == "[GARAZ] Wiadomość testowa"
+    assert outbox[0][0].subject == "GARAZ: wiadomość testowa"
 
 
 def test_one_message_goes_to_every_recipient(monkeypatch):
@@ -150,8 +157,8 @@ def test_one_message_goes_to_every_recipient(monkeypatch):
         def login(self, user, password):
             pass
 
-        def send_message(self, msg, from_addr, to_addrs):
-            sent.append((msg, list(to_addrs)))
+        def sendmail(self, from_addr, to_addrs, raw):
+            sent.append((email.message_from_string(raw), list(to_addrs)))
             return {"b@garaz.pl": (550, b"no such user")}
 
     monkeypatch.setattr(settings.mail, "SMTP_HOST", "smtp.test")
@@ -159,10 +166,12 @@ def test_one_message_goes_to_every_recipient(monkeypatch):
     monkeypatch.setattr(settings.mail, "SMTP_USER", "garaz@test.pl")
     monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
 
-    accepted = mail.send_sync(mail.Mail("Temat", "Treść", "<p>Treść</p>"), ["a@garaz.pl", " B@garaz.pl ", "a@garaz.pl"])
+    accepted = mail.send_sync(mail.Mail("Temat", "Treść"), ["a@garaz.pl", " B@garaz.pl ", "a@garaz.pl"])
 
     assert len(sent) == 1
     msg, to = sent[0]
     assert to == ["a@garaz.pl", "b@garaz.pl"]
     assert msg["To"] == "a@garaz.pl, b@garaz.pl" and msg["From"] == "garaz@test.pl"
+    assert msg.get_content_type() == "text/plain" and not msg.is_multipart()
+    assert msg["Message-ID"] is None
     assert accepted == ["a@garaz.pl"]
