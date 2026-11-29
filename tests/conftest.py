@@ -22,6 +22,7 @@ from app.models import (  # noqa: E402
     IncidentCategory,
     IncidentEvent,
     IncidentPhoto,
+    NotificationRecipient,
     Operator,
     Permit,
     PermitCategory,
@@ -54,6 +55,7 @@ TEST_TABLES = [
     Incident.__table__,
     IncidentPhoto.__table__,
     IncidentEvent.__table__,
+    NotificationRecipient.__table__,
     permit_truck_types,
 ]
 
@@ -67,6 +69,12 @@ def _no_rate_limit():
     settings.rate_limit.RATE_LIMIT_ENABLED = False
     yield
     settings.rate_limit.RATE_LIMIT_ENABLED = original
+
+
+@pytest.fixture(autouse=True)
+def _no_mail(monkeypatch):
+    # Never reach a real mail server, whatever a developer's .env says.
+    monkeypatch.setattr(settings.mail, "SMTP_HOST", "")
 
 
 @pytest.fixture(autouse=True)

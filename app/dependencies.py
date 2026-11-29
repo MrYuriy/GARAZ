@@ -10,6 +10,10 @@ from app.services.auth.auth import AuthService, get_auth_service
 from app.services.auth.dependencies import get_current_user, get_signed_in_user
 from app.services.dictionaries import DictionaryService, get_dictionary_service
 from app.services.incidents import IncidentService, get_incident_service
+from app.services.notification_recipients import (
+    NotificationRecipientService,
+    get_notification_recipient_service,
+)
 from app.services.operators import OperatorService, get_operator_service
 from app.services.permits import PermitService, get_permit_service
 from app.services.reports import ReportService, get_report_service
@@ -27,6 +31,7 @@ TruckCatalogServiceDep = Annotated[TruckCatalogService, Depends(get_truck_catalo
 OperatorServiceDep = Annotated[OperatorService, Depends(get_operator_service)]
 PermitServiceDep = Annotated[PermitService, Depends(get_permit_service)]
 ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]
+NotificationRecipientServiceDep = Annotated[NotificationRecipientService, Depends(get_notification_recipient_service)]
 
 RequestMetaDep = Annotated[RequestMeta, Depends(get_request_meta)]
 

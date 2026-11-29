@@ -50,5 +50,10 @@ class AuditAction(BaseStrEnum):
     PERMIT_DOCUMENT_ATTACHED = "permit.document_attached"
     PERMIT_DOCUMENT_REMOVED = "permit.document_removed"
 
+    # Who gets the email about a new incident; set by an administrator.
+    NOTIFICATION_RECIPIENT_CREATED = "notification_recipient.created"
+    NOTIFICATION_RECIPIENT_UPDATED = "notification_recipient.updated"
+    NOTIFICATION_RECIPIENT_DELETED = "notification_recipient.deleted"
+
     # An Excel file left the system; resource_type names the report, payload its filters.
     REPORT_EXPORTED = "report.exported"

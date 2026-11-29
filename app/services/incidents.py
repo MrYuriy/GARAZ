@@ -22,6 +22,7 @@ from app.models.dictionary import IncidentCategory
 from app.repositories.base import BaseRepository
 from app.repositories.dictionary import DictionaryRepository
 from app.repositories.incident import IncidentRepository
+from app.repositories.notification import NotificationRecipientRepository
 from app.repositories.operator import OperatorRepository
 from app.repositories.truck import TruckRepository
 from app.schemas.incident import (
@@ -40,6 +41,7 @@ from app.schemas.incident import (
 )
 from app.schemas.pagination import Page
 from app.schemas.user import UserOut
+from app.services import notifications
 from app.services.audit import AuditService
 from app.services.permits import status_for
 from app.services.photos import Photo, process_photo
@@ -328,7 +330,22 @@ class IncidentService:
             await self._forget(saved)
             raise
         fresh = await self.incidents.get_by_id(incident.id, fresh=True)
+        await self._announce(fresh)
         return self._receipt(fresh, created=True)
+
+    async def _announce(self, incident: Incident) -> None:
+        """Email the recipients list about a new report, in the background.
+
+        The report is already committed: nothing here may fail it.
+        """
+        if not settings.mail.enabled:
+            return
+        try:
+            recipients = await NotificationRecipientRepository(self.session).active_emails()
+        except Exception:
+            logger.exception("Incident %s: the recipients list could not be read", incident.id)
+            return
+        notifications.announce(incident, recipients)
 
     async def _truck(self, token: str) -> Truck:
         truck = await self.trucks.get_by_qr_token(token)

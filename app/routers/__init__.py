@@ -5,6 +5,7 @@ from app.routers.auth import router as auth_router
 from app.routers.dictionaries import router as dictionaries_router
 from app.routers.health_check import router as health_router
 from app.routers.incidents import router as incidents_router
+from app.routers.notifications import router as notifications_router
 from app.routers.operators import router as operators_router
 from app.routers.permits import router as permits_router
 from app.routers.public import router as public_router
@@ -27,4 +28,5 @@ router.include_router(operators_router)
 router.include_router(permits_router)
 router.include_router(incidents_router)
 router.include_router(reports_router)
+router.include_router(notifications_router)
 router.include_router(public_router)
